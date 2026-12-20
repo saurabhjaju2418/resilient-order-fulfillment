@@ -1,61 +1,86 @@
-# Roadmap — Resilient Order Fulfillment
+# Roadmap - Resilient Order Fulfillment
 
-**Status: 🔨 Building (Raw MVP → v1.0)** · Build order and phases below. One project at a time; this repo is built after the previous project ships v1.0, in portfolio order.
+**Status: Building (Raw MVP -> v1.0)** - refreshed 2026-12-20, replacing the earlier ROADMAP.md in one grouped commit
+with Saurabh's approval; phases kept, Phase 1 prototype scaffold added.
 
-## Where it is today (honest)
-Raw MVP: guarded order lifecycle, idempotent creation, transactional outbox records (Java 21 / Spring Boot 3.4.2, PostgreSQL). Single service, no Kafka, no UI yet.
+## In plain English
+An order moves step by step: received, reserved, picking, shipped, delivered -
+or cancelled early. This project makes every step explicit, safe to retry
+(sending the same request twice never creates two orders), and recorded, so
+nothing is lost or silently duplicated when something fails.
 
-## Target stack (project-specific)
-- **Apache Kafka** event-driven services (order, inventory, payment-mock, shipping)
-- Transactional **outbox + idempotency keys**, **saga orchestration**
-- **Resilience4j** (circuit breaker / retry / bulkhead / timeout), Redis idempotency store
-- Testcontainers + failure-injection tests; React order-tracking UI
+## Where it is today (honest, from the local clone)
+- Java 21 / Spring Boot, PostgreSQL + Flyway, Docker Compose, Actuator.
+- `POST /api/orders` requires an `Idempotency-Key`: replaying the identical
+  request returns the original order; reusing the key for a different payload
+  conflicts. Key + request hash + order + lines + first outbox event commit in
+  one transaction.
+- `POST /api/orders/{id}/transitions` validates the lifecycle graph
+  (RECEIVED -> RESERVED -> PICKING -> SHIPPED -> DELIVERED, CANCELLED from
+  RECEIVED/RESERVED/PICKING) and writes an outbox event in the same transaction.
+- `@Version` optimistic concurrency. No dispatcher/broker yet - outbox rows are
+  durable records a future publisher can deliver at least once.
+- Boundaries: no auth, tenant isolation, payment, inventory accounting, shipping
+  providers, webhook signing, retries or reconciliation yet.
+- Note: some Java files in the clone have literal backslashes in their filenames
+  (Windows-style paths). Fix paths before the next build; do not claim CI green
+  until that is verified.
 
-## Shared platform baseline (latest stable, verified Dec 2026)
-- **Java 25 LTS** (virtual threads) + **Spring Boot 4.2** + Spring Security (OIDC/JWT)
-- **PostgreSQL + Flyway**, Redis/Kafka only where the design needs them
-- **OpenTelemetry + Micrometer/Prometheus + Grafana**, structured JSON logs
-- **React 19 + TypeScript + Vite + Tailwind CSS** dashboard
-- Docker Compose one-command demo; Kubernetes + Helm manifests
-- GitHub Actions CI: build, unit + Testcontainers integration tests, ArchUnit, CodeQL, Dependabot, SBOM
-- OpenAPI contract-first APIs
+## Phase 1 - Prototype scaffold (this folder)
+- [x] `phase1/index.html`: working dummy demo, no backend, no network.
+  Create an order with an idempotency key, replay the same request (same order
+  returned), reuse the key with a changed payload (conflict explained), move the
+  order through its lifecycle, cancel where allowed, watch outbox events appear.
+- [ ] Saurabh tries the demo and confirms the retry/conflict story is clear.
+- [ ] Fix backslash filenames; verify `docker compose up --build` + tests locally.
+- Acceptance: a visitor can explain idempotency + outbox in plain words after
+  2 minutes with the demo.
 
-## Definition of Done (every phase)
-- [ ] Clones and runs with one command (`docker compose up`)
-- [ ] CI green (build + tests), no critical Dependabot alerts
-- [ ] Seeded demo data + screenshots/GIF in README
-- [ ] Roadmap checkboxes ticked only for merged, tested work
-- [ ] Portfolio card updated with real shipped features only
+## Phase 2 - Core platform
+- [ ] Decide Java/Spring upgrade (existing roadmap targets Java 25 LTS + Spring
+  Boot 4.2 - verify those versions are real/current before committing to them).
+- [ ] Modular monolith with clean service boundaries + outbox relay (dispatcher,
+  retries, dead-letter handling).
+- [ ] Auth/RBAC, OpenAPI contract, order-tracking UI reusing the Phase 1 flow;
+  full i18n string coverage; Day/System/Dark themes.
+- [ ] Unit + Testcontainers integration tests; CI green.
 
-> Status labels are honest: **Raw MVP** = early API scaffold, not production. Nothing is claimed shipped until it is merged, tested and demoable.
+## Phase 3 - Event-driven split + failure drills
+- [ ] Split order / inventory / payment-mock / shipping services; Kafka saga
+  with idempotent consumers + dead-letter handling; Redis idempotency store.
+- [ ] Resilience4j (circuit breaker / retry / bulkhead / timeout).
+- [ ] Failure drills: kill payment service, duplicate events, partial outage -
+  dashboards proving recovery.
 
-## Phases
-### Phase 1 — Core platform
-- [ ] Upgrade Java 21 → 25 LTS, Spring Boot 3.4.2 → 4.2
-- [ ] Modular monolith with clean service boundaries + outbox relay
-- [ ] Auth/RBAC, OpenAPI, React order-tracking UI
-- [ ] Tests: unit + Testcontainers; CI green
+## Phase 4 - Ship v1.0
+- [ ] Performance test report (real measured numbers only).
+- [ ] "Worst day" demo script + GIF; seeded demo data.
+- [ ] Tag v1.0; portfolio card updated with shipped features only.
 
-### Phase 2 — Event-driven split
-- [ ] Split order/inventory/payment/shipping services
-- [ ] Kafka saga with idempotent consumers + dead-letter handling
-- [ ] Redis idempotency/rate-limit store
+## Deployment note (needs Saurabh's decision)
+Existing roadmap says frontend -> Netlify, backend -> Render. Netlify credits
+were exhausted on 2026-12-18 (deploys paused) and Saurabh approved a Cloudflare
+link-swap instead of upgrading, zero-spend. Proposal: frontend -> Cloudflare
+Pages (free), backend -> Render free tier + PostgreSQL, CORS locked to the
+frontend origin, honest "first load may take ~30-60s" note. Confirm before
+writing deploy config into the repo.
 
-### Phase 3 — Failure drills
-- [ ] Kill payment service, duplicate events, partial outage scenarios
-- [ ] Resilience4j policies + dashboards proving recovery
-
-### Phase 4 — Ship v1.0
-- [ ] Performance test report (real measured numbers only)
-- [ ] 'Worst day' demo script + GIF
-- [ ] Tag v1.0 release, update portfolio card to Shipped
-
-## Deployment (decided 2026-12-13)
-- **Frontend → Netlify**: React dashboard, auto-deploy from GitHub `main`, `netlify.toml` in repo, public demo link added here once live.
-- **Backend → Render**: Spring Boot Docker web service + PostgreSQL via `render.yaml` blueprint, health-check endpoint, env vars documented in README.
-- CORS locked to the Netlify origin via environment variable.
-- Honest note: free-tier backend sleeps when idle — first load may take ~30–60s. Seeded demo data so visitors can explore immediately after wake-up.
-- Deploy order follows build order: this project deploys when its Phase 1 ships, one by one.
-
----
-*Maintained by Saurabh Jaju. Roadmap first, then build phase by phase — checkboxes move only when code is merged and CI is green.*
+## Standing rules that apply to every phase
+- **Plain English first** in README/docs; technical detail second.
+- **No language barrier:** mother-tongue picker, English default, never auto-switch
+  from device locale. Phase 1 demo ships English/Hindi/Arabic (RTL) for the shell;
+  full string coverage is a Phase 2 task, tracked openly.
+- **Themes:** Day (current, preserved) / System / Dark.
+- **UX:** primary button in a consistent place; labels above fields; errors explain
+  the fix; scroll preserved on back; progress shown in multi-step flows; selected
+  state never by colour alone; destructive actions separated from save/continue;
+  empty states guide the next step; disabled buttons say why; readable line lengths.
+- **UI:** no decorative gradients/glows (neutral `#f4f5f8`/white, one dark accent);
+  Lucide-style line icons only, no emoji icons; no cards inside cards; no looping
+  animations (150-250ms ease-out on user action only).
+- **Zero spend:** free tiers only; any spend needs Saurabh's explicit approval first.
+- **Honest status:** Raw / Building / Shipped / Live mean exactly that. Checkboxes
+  move only for merged, tested, demoable work.
+- **Approval gate:** this scaffold is local only. Nothing is pushed or published
+  until Saurabh approves; group everything that fits into one approval / one commit
+  with an informative message.

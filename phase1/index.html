@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Resilient Order Fulfillment - Phase 1 prototype</title><style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f5f8;color:#171a21;line-height:1.5}
+html[data-theme=dark] body{background:#14161a;color:#eef0f4}
+header{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:flex-end;padding:18px 22px;background:#fff;border-bottom:1px solid #dfe3ea}
+html[data-theme=dark] header,html[data-theme=dark] .card{background:#1d2026;border-color:#343945}
+h1{margin:0;font-size:24px;max-width:65ch}.sub{color:#5b6472;margin:4px 0 0;max-width:70ch}html[data-theme=dark] .sub{color:#aab2c0}
+main{max-width:1100px;margin:auto;padding:20px;display:grid;gap:16px}
+.card{background:#fff;border:1px solid #dfe3ea;border-radius:14px;padding:18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+button,select,input{font:inherit;padding:9px 12px;border:1px solid #c8cfdb;border-radius:9px;background:#fff;color:#171a21}
+html[data-theme=dark] button.secondary,html[data-theme=dark] select,html[data-theme=dark] input{background:#23262e;color:#eef0f4;border-color:#454c5c}
+button{background:#171a21;color:#fff;cursor:pointer;border-color:#171a21;font-weight:600}
+button.secondary{background:#fff;color:#171a21}button.danger{background:#fff;color:#8a1f1f;border-color:#d9a3a3}
+button:disabled{opacity:.45;cursor:not-allowed}label{display:block;font-size:13px;font-weight:600;margin:12px 0 4px}
+input,select{width:100%}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}.row>*{flex:1;min-width:150px}
+.badge{display:inline-block;padding:2px 9px;border-radius:99px;background:#e8ebf1;color:#171a21;font-size:12px;font-weight:700}
+.badge.bad{background:#fde3e3;color:#8a1f1f}.badge.good{background:#dff2e4;color:#14532d}.badge.warn{background:#fff0c2;color:#6b4e00}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px;border-bottom:1px solid #e3e7ee;vertical-align:top}
+html[data-theme=dark] th,html[data-theme=dark] td{border-color:#343945}
+.muted{color:#667085;font-size:14px}.error{color:#8a1f1f;font-weight:600}.ok{color:#14532d;font-weight:600}
+html[data-theme=dark] .error{color:#ff9c9c}html[data-theme=dark] .ok{color:#8fe3ae}
+.steps{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.step{border:2px solid #c8cfdb;border-radius:10px;padding:10px 14px;font-weight:700}
+.step.done{border-color:#14532d}.step.current{border-color:#171a21;text-decoration:underline}
+html[data-theme=dark] .step.current{border-color:#eef0f4}
+ul.log{margin:8px 0;padding-inline-start:20px}ul.log li{margin:6px 0}
+.empty{padding:22px;text-align:center;color:#667085;border:1px dashed #c8cfdb;border-radius:10px}
+:focus-visible{outline:3px solid #7aa7ff;outline-offset:2px}
+footer{padding:20px;text-align:center;color:#667085;font-size:13px}
+.progress{height:14px;background:#e8ebf1;border-radius:99px;overflow:hidden}.progress>div{height:100%;background:#171a21;transition:width .2s ease-out}
+html[data-theme=dark] .progress>div{background:#eef0f4}
+</style></head><body>
+<header><div><h1>Resilient Order Fulfillment</h1><p class="sub">Orders move step by step, retries never duplicate, every change is recorded. Dummy data only - this mirrors the real API rules.</p><p class="sub" id="demo-note"></p></div>
+<div class="row" style="min-width:320px;flex:0 1 480px">
+<div><label for="lang">Language / Bhasha</label><select id="lang"><option value="en">English (default)</option><option value="hi">Hindi</option><option value="ar">Arabic (RTL)</option></select></div>
+<div><label for="theme">Theme</label><select id="theme"><option value="light">Day (current)</option><option value="system">System</option><option value="dark">Dark</option></select></div>
+<div><button type="button" class="secondary" id="reset">Reset demo</button></div></div></header>
+<main>
+<section class="card"><h2>1. Create an order (idempotent)</h2>
+<div class="row"><div><label for="ref">External reference</label><input id="ref" value="WEB-1001"></div>
+<div><label for="sku">SKU</label><input id="sku" value="SKU-RED-01"></div>
+<div><label for="qty">Quantity</label><input id="qty" type="number" value="2" min="1"></div>
+<div><label for="key">Idempotency-Key</label><input id="key" value="demo-order-001"></div></div>
+<div class="row" style="margin-top:12px"><div><button type="button" id="create">Create order</button></div>
+<div><button type="button" class="secondary" id="replay">Replay exact same request</button></div>
+<div><button type="button" class="secondary" id="conflict">Same key, changed quantity</button></div></div>
+<p id="msg" role="status"></p>
+<p class="muted">Try it: create, then replay - you get the same order back, not a duplicate. Then reuse the key with a changed quantity - that conflicts, on purpose.</p></section>
+<section class="card"><h2>2. Orders + lifecycle</h2><div id="orders"><div class="empty">No orders yet. Create one in step 1 - it will appear here with its next allowed step.</div></div></section>
+<section class="card"><h2>3. Transactional outbox (events waiting for a publisher)</h2><div id="outbox"><div class="empty">No events yet. Every order creation and transition writes one event here, in the same transaction.</div></div></section>
+</main>
+<footer>Self-contained Phase 1 prototype. No network calls, no real data, no sign-in. Open this file in any browser.</footer>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const I18N={en:{demo:'Phase 1 local demo - dummy data only, nothing is sent anywhere.',reset:'Reset demo'},
+hi:{demo:'Phase 1 local demo - sirf dummy data, kuch bhi kahin bheja nahi jata.',reset:'Demo reset karein'},
+ar:{demo:'عرض محلي للمرحلة الأولى - بيانات تجريبية فقط، لا يتم إرسال أي شيء.',reset:'إعادة تعيين العرض'}};
+function applyPrefs(){const l=$('#lang').value,t=$('#theme').value;
+ document.documentElement.lang=l;document.documentElement.dir=(l==='ar'?'rtl':'ltr');
+ document.documentElement.dataset.theme=(t==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):t);
+ $('#demo-note').textContent=I18N[l].demo;$('#reset').textContent=I18N[l].reset;
+ try{localStorage.setItem('p1-lang',l);localStorage.setItem('p1-theme',t);}catch(e){}}
+try{$('#lang').value=localStorage.getItem('p1-lang')||'en';$('#theme').value=localStorage.getItem('p1-theme')||'light';}catch(e){}
+$('#lang').onchange=applyPrefs;$('#theme').onchange=applyPrefs;applyPrefs();
+
+
+let orders=[],outbox=[],byKey={};
+const NEXT={RECEIVED:'RESERVED',RESERVED:'PICKING',PICKING:'SHIPPED',SHIPPED:'DELIVERED'};
+const CANCELLABLE=['RECEIVED','RESERVED','PICKING'];
+function payload(qtyOverride){return JSON.stringify({ref:$('#ref').value.trim(),sku:$('#sku').value.trim(),qty:qtyOverride||Number($('#qty').value)});}
+function create(qtyOverride){const key=$('#key').value.trim(),body=payload(qtyOverride);
+ if(!key||!$('#ref').value.trim()||!$('#sku').value.trim()||!(Number($('#qty').value)>=1)){
+  $('#msg').innerHTML='<span class="error">Fill reference, SKU, quantity (1 or more) and an idempotency key, then create again.</span>';return;}
+ if(byKey[key]){if(byKey[key].body===body){$('#msg').innerHTML='<span class="ok">Replay detected: returned original order '+byKey[key].id+' - no duplicate created.</span>';}
+  else{$('#msg').innerHTML='<span class="error">Conflict: key "'+esc(key)+'" was already used for a different payload. Use a new key for a new order.</span>';}return;}
+ const o={id:'ORD-'+(1001+orders.length),ref:$('#ref').value.trim(),sku:$('#sku').value.trim(),qty:qtyOverride||Number($('#qty').value),status:'RECEIVED',version:0};
+ orders.push(o);byKey[key]={body:body,id:o.id};outbox.unshift(o.id+' ORDER_RECEIVED (v'+o.version+')');
+ $('#msg').innerHTML='<span class="ok">Created '+o.id+' in RECEIVED. Outbox event recorded.</span>';render();}
+function render(){const el=$('#orders');
+ el.innerHTML=orders.length?'<table><tr><th>Order</th><th>Item</th><th>Status</th><th>Version</th><th>Next step</th><th>Cancel (separate)</th></tr>'+
+  orders.map((o,i)=>'<tr><td><strong>'+o.id+'</strong><br><span class="muted">'+esc(o.ref)+'</span></td><td>'+esc(o.sku)+' x '+o.qty+'</td>'+
+  '<td><span class="badge '+(o.status==='DELIVERED'?'good':o.status==='CANCELLED'?'bad':'warn')+'">'+o.status+'</span></td><td>'+o.version+'</td>'+
+  '<td>'+(NEXT[o.status]?'<button type="button" data-next="'+i+'">Move to '+NEXT[o.status]+'</button>':'<span class="muted">No further step - order is '+o.status.toLowerCase()+'.</span>')+'</td>'+
+  '<td>'+(CANCELLABLE.includes(o.status)?'<button type="button" class="danger" data-cancel="'+i+'">Cancel order</button>':'<span class="muted">Cannot cancel from '+o.status+'.</span>')+'</td></tr>').join('')+'</table>'
+  :'<div class="empty">No orders yet. Create one in step 1.</div>';
+ $('#outbox').innerHTML=outbox.length?'<ul class="log">'+outbox.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'<div class="empty">No events yet.</div>';
+ document.querySelectorAll('[data-next]').forEach(b=>b.onclick=()=>transition(+b.dataset.next,NEXT[orders[+b.dataset.next].status]));
+ document.querySelectorAll('[data-cancel]').forEach(b=>b.onclick=()=>{if(confirm('Cancel this order? This is a destructive action.'))transition(+b.dataset.cancel,'CANCELLED');});}
+function transition(i,to){const o=orders[i];o.status=to;o.version++;outbox.unshift(o.id+' ORDER_'+to+' (v'+o.version+')');
+ $('#msg').textContent=o.id+' moved to '+to+'. Outbox event recorded in the same transaction.';render();}
+$('#create').onclick=()=>create();$('#replay').onclick=()=>create();
+$('#conflict').onclick=()=>create(Number($('#qty').value)+1);
+$('#reset').onclick=()=>{orders=[];outbox=[];byKey={};$('#msg').textContent='';render();};
+render();
+
+</script></body></html>
