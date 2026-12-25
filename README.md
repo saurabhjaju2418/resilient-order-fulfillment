@@ -112,10 +112,23 @@ Base path `/api/v1`. Reads are open for the demo; changes need header
 `X-Role: operator` (viewer = 403 with reason, missing role = 401).
 This is demo RBAC, not production authentication.
 
+**Safety in simple words:** this public demo needs no password on purpose —
+the data is practice data. For real use, set a secret `API_KEY` in the
+server environment; from then on, only requests carrying a matching
+`X-Api-Key` header can change anything (viewing stays open), and requests
+without it get `401` with a plain-English fix hint. With `API_KEY` unset
+(the demo default) nothing changes. The server also allows at most 120
+requests a minute per client address (`RATE_LIMIT_PER_MINUTE`, `0` disables);
+over that it answers `429` with `Retry-After`. Lists are capped:
+`GET /api/v1/orders` returns at most 100 orders (same JSON array as before);
+use `?page=0&size=20` to page through. While the free backend wakes up, the
+console shows a loading skeleton and gives up politely after 90 seconds
+instead of hanging.
+
 | Method | Path | What it does |
 |---|---|---|
 | POST | `/api/v1/orders` | Create order. `Idempotency-Key` required. First create `201`; replay of same key+payload `200` + `Idempotent-Replay: true`; same key, different payload `409`. |
-| GET | `/api/v1/orders` | List orders, newest first. |
+| GET | `/api/v1/orders` | List orders, newest first. Optional `?page=0&size=20`, size capped at 100. |
 | GET | `/api/v1/orders/{id}` | One order, its lines, and `allowedNext` statuses. |
 | POST | `/api/v1/orders/{id}/transitions` | Move to an allowed next status. Optional `expectedVersion` for optimistic-concurrency check (`409` if stale). Writes an outbox event in the same transaction. |
 | GET | `/api/v1/orders/{id}/events` | Outbox events for the order, oldest first. |

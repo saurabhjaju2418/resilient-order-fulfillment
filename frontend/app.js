@@ -50,6 +50,11 @@ const I18N = {
     sampleMode: "Sample data — backend not connected. Everything still works in your browser.",
     liveMode: "Live backend connected: ", waking: "Backend is waking up (free tier can take a minute) — showing sample data meanwhile.",
     empty: "No orders yet. Create your first order above — it takes one tap.",
+    loadingOrders: "Loading orders… the free backend can take up to a minute to wake up. Please wait — this screen is not stuck.",
+    timeoutMsg: "The backend did not answer in 90 seconds.",
+    timeoutFix: "It may still be waking up. Tap Refresh to try again, or use sample data meanwhile.",
+    helpSafetyH: "Safety, in simple words",
+    helpSafety: "This public demo needs no password, so anyone can try it — that is on purpose, and the data is only practice data. For real use, the owner can set a secret API key on the server (API_KEY); after that, only requests carrying that key can change anything, while viewing stays open. The server also refuses more than 120 requests a minute from one address, so nobody can flood it. Lists return at most 100 orders at a time, so the page stays fast even with lots of data.",
     viewerReason: "You are a viewer (read-only). Switch role to Operator to make changes.",
     created: "Order created: ", replayed: "Same request replayed — original order returned, no duplicate: ",
     moved: "Order moved to ", cancelled: "Order cancelled and reserved stock released.",
@@ -300,10 +305,21 @@ function sampleTransition(id, next, expectedVersion) {
 
 /* ---------- data layer ---------- */
 async function api(path, options = {}) {
-  const res = await fetch(state.apiBase.replace(/\/$/, "") + path, {
-    ...options,
-    headers: { "Content-Type": "application/json", "X-Role": state.role, ...(options.headers || {}) }
-  });
+  // 90s timeout: long enough for the free backend to wake (~1 minute),
+  // short enough that the screen never hangs forever.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 90000);
+  let res;
+  try {
+    res = await fetch(state.apiBase.replace(/\/$/, "") + path, {
+      ...options, signal: controller.signal,
+      headers: { "Content-Type": "application/json", "X-Role": state.role, ...(options.headers || {}) }
+    });
+  } catch (e) {
+    if (e && e.name === "AbortError")
+      throw { code: "TIMEOUT", message: t("timeoutMsg"), fix: t("timeoutFix") };
+    throw e;
+  } finally { clearTimeout(timer); }
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw { code: body.code || "HTTP_" + res.status,
     message: body.message || res.statusText, fix: body.fix || "" };
@@ -313,10 +329,21 @@ function requireOperator() {
   if (state.role !== "operator") throw { code: "VIEWER_READ_ONLY",
     message: t("viewerReason"), fix: t("viewerReason") };
 }
+function showSkeleton(show) {
+  const el = $("orderSkeleton");
+  if (!el) return;
+  el.hidden = !show;
+  el.setAttribute("aria-busy", show ? "true" : "false");
+  const label = $("skeletonLabel");
+  if (label) label.textContent = t("loadingOrders");
+}
 async function loadOrders() {
   if (state.live) {
-    const { body } = await api("/api/v1/orders");
-    state.orders = body;
+    showSkeleton(true);
+    try {
+      const { body } = await api("/api/v1/orders");
+      state.orders = body;
+    } finally { showSkeleton(false); }
   } else {
     sampleSeed();
     state.orders = sample.orders;

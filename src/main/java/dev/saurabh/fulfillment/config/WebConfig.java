@@ -23,11 +23,20 @@ public class WebConfig {
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowedOriginPatterns(List.of(origins.split(",")));
         config.setAllowedMethods(List.of("GET", "POST", "OPTIONS"));
-        config.setAllowedHeaders(List.of("Content-Type", "Idempotency-Key", "X-Role", "X-Correlation-Id"));
+        config.setAllowedHeaders(List.of("Content-Type", "Idempotency-Key", "X-Role", "X-Api-Key", "X-Correlation-Id"));
         config.setExposedHeaders(List.of("Idempotent-Replay", "X-Correlation-Id"));
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/**", config);
         return new CorsFilter(source);
+    }
+
+    /** Optional API-key auth for writes + per-IP rate limit (429).
+     *  API_KEY unset (demo default) = no key needed, nothing breaks. */
+    @Bean
+    Filter apiKeyRateLimitFilter(
+            @Value("${app.api-key:}") String apiKey,
+            @Value("${app.rate-limit-per-minute:120}") int rateLimitPerMinute) {
+        return new ApiKeyRateLimitFilter(apiKey, rateLimitPerMinute);
     }
 
     /** Every response carries a correlation id for tracing. */

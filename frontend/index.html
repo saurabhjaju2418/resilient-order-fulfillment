@@ -84,6 +84,8 @@
     <p class="hint" data-i18n="helpExample"></p>
     <h3 data-i18n="helpBgH">What happens in the background (simple words)</h3>
     <p class="hint" data-i18n="helpBg"></p>
+    <h3 data-i18n="helpSafetyH">Safety, in simple words</h3>
+    <p class="hint" data-i18n="helpSafety"></p>
   </section>
 
   <section class="glass panel" aria-labelledby="createHeading">
@@ -123,6 +125,10 @@
     <div class="row between">
       <h2 id="ordersHeading" data-i18n="orders">Orders</h2>
       <button id="refreshBtn" type="button" data-i18n="refresh">Refresh</button>
+    </div>
+    <div id="orderSkeleton" class="skeleton" hidden aria-busy="false">
+      <p id="skeletonLabel" class="hint" role="status"></p>
+      <div class="skeleton-row"></div><div class="skeleton-row"></div><div class="skeleton-row"></div>
     </div>
     <div id="orderList" class="order-list"></div>
     <p id="emptyState" class="empty" hidden></p>

@@ -17,6 +17,8 @@ import java.util.UUID;
  * API v1. Reads are open for the demo console. Mutations need an operator
  * role header: X-Role: operator (viewer is read-only, missing role is 401).
  * This is demo RBAC, not production authentication — see README boundaries.
+ * If the API_KEY environment variable is set, writes also need a matching
+ * X-Api-Key header (ApiKeyRateLimitFilter); unset = demo behaviour unchanged.
  */
 @RestController
 @RequestMapping("/api/v1/orders")
@@ -39,8 +41,11 @@ public class OrderController {
     }
 
     @GetMapping
-    @Operation(summary = "List orders, newest first")
-    public List<OrderView> list() { return service.list(); }
+    @Operation(summary = "List orders, newest first. Optional ?page=0&size=20 (size capped at 100; no params = first 100, same array shape as before)")
+    public List<OrderView> list(@RequestParam(defaultValue = "0") int page,
+                                @RequestParam(defaultValue = "100") int size) {
+        return service.list(page, size);
+    }
 
     @GetMapping("/{id}")
     @Operation(summary = "Get one order with its lines and allowed next statuses")

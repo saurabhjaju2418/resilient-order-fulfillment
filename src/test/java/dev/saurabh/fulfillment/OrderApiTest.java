@@ -211,4 +211,15 @@ class OrderApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].externalRef").isNotEmpty());
     }
+
+    @Test
+    void listIsPaginatedAndCapped() throws Exception {
+        create("WEB-E2", "key-e2");
+        mvc.perform(get("/api/v1/orders?page=0&size=1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].lines.length()").value(1));
+        // oversized size is clamped, not an error
+        mvc.perform(get("/api/v1/orders?size=100000")).andExpect(status().isOk());
+    }
 }

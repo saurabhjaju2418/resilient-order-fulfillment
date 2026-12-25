@@ -4,6 +4,7 @@ import dev.saurabh.fulfillment.api.CreateOrderRequest;
 import dev.saurabh.fulfillment.api.OrderView;
 import dev.saurabh.fulfillment.domain.*;
 import dev.saurabh.fulfillment.repo.*;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -83,13 +84,27 @@ public class OrderService {
         return OrderView.of(order, lines.findByOrderIdOrderBySkuAsc(id));
     }
 
+    /** Backward-compatible capped list: same JSON array shape as before.
+     *  No params = first page, max 100. ?page=0&size=20 pages through;
+     *  size clamped to 1..100, page to >= 0. Lines for the whole page come
+     *  from ONE query (no per-order N+1). */
     @Transactional(readOnly = true)
-    public List<OrderView> list() {
-        return orders.findAll().stream()
-                .sorted((a, b) -> b.createdAt.compareTo(a.createdAt))
-                .map(o -> OrderView.of(o, lines.findByOrderIdOrderBySkuAsc(o.id)))
+    public List<OrderView> list(int page, int size) {
+        int p = Math.max(0, page);
+        int s = Math.max(1, Math.min(size, 100));
+        List<FulfillmentOrder> rows =
+                orders.findAllByOrderByCreatedAtDesc(PageRequest.of(p, s)).getContent();
+        if (rows.isEmpty()) return List.of();
+        var linesByOrder = lines.findByOrderIdInOrderBySkuAsc(
+                        rows.stream().map(o -> o.id).toList()).stream()
+                .collect(Collectors.groupingBy(l -> l.orderId));
+        return rows.stream()
+                .map(o -> OrderView.of(o, linesByOrder.getOrDefault(o.id, List.of())))
                 .toList();
     }
+
+    @Transactional(readOnly = true)
+    public List<OrderView> list() { return list(0, 100); }
 
     @Transactional(readOnly = true)
     public List<OrderView.EventView> events(UUID id) {
