@@ -58,7 +58,7 @@ public class OrderService {
             }
             return new CreateResult(get(existing.get().responseOrderId), true);
         }
-        if (orders.existsByExternalRef(request.externalRef())) {
+        if (orders.existsByExternalRef(request.externalRef().trim())) {
             throw new ApiException(HttpStatus.CONFLICT, "EXTERNAL_REF_EXISTS",
                     "An order with externalRef '" + request.externalRef() + "' already exists.",
                     "Use a different externalRef, or fetch the existing order instead of creating a duplicate.");
@@ -161,6 +161,17 @@ public class OrderService {
     }
 
     private String escape(String s) {
-        return s.replace("\\", "\\\\").replace("\"", "\\\"");
+        StringBuilder out = new StringBuilder();
+        for (char c : s.toCharArray()) {
+            switch (c) {
+                case '\\' -> out.append("\\\\");
+                case '"' -> out.append("\\\"");
+                case '\n' -> out.append("\\n");
+                case '\r' -> out.append("\\r");
+                case '\t' -> out.append("\\t");
+                default -> { if (c < 0x20) out.append(String.format("\\u%04x", (int) c)); else out.append(c); }
+            }
+        }
+        return out.toString();
     }
 }

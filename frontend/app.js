@@ -313,7 +313,7 @@ function render() {
   $("modeBanner").textContent = state.live ? t("liveMode") + state.apiBase : t("sampleMode");
 
   const viewer = state.role !== "operator";
-  ["createBtn", "replayBtn"].forEach((id) => { $(id).disabled = viewer; });
+  ["createBtn", "replayBtn", "drillDuplicate", "drillIllegal", "drillStale"].forEach((id) => { $(id).disabled = viewer; });
   $("createReason").textContent = viewer ? t("viewerReason") : "";
 
   const list = $("orderList");

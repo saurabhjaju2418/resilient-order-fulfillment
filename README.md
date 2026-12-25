@@ -89,8 +89,11 @@ mvn test
 ```
 
 Tests run on H2 in PostgreSQL mode so they need no Docker; Flyway +
-PostgreSQL are exercised by `docker compose`. CI (`.github/workflows/ci.yml`)
-runs build + tests + a frontend syntax check on every push.
+PostgreSQL are exercised by `docker compose`. The CI workflow file is
+prepared locally (`.github/workflows/ci.yml`); once it is pasted into
+GitHub (see docs/DEPLOY.md — the GitHub App cannot push workflow files),
+it runs build + tests + a frontend syntax check on every push. Until
+then there is no CI badge and no live deployment.
 
 ## Deploy (zero spend)
 

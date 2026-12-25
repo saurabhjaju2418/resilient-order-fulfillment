@@ -111,6 +111,16 @@ class OrderApiTest {
     }
 
     @Test
+    void duplicateExternalRefWithSpacesConflictsNot500() throws Exception {
+        create("WEB-A6", "key-a6");
+        mvc.perform(post("/api/v1/orders").contentType(MediaType.APPLICATION_JSON)
+                        .header("Idempotency-Key", "key-a6-new").header("X-Role", "operator")
+                        .content(payload("  WEB-A6  ")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("EXTERNAL_REF_EXISTS"));
+    }
+
+    @Test
     void happyPathLifecycleAndOutboxPerTransition() throws Exception {
         String id = idOf(create("WEB-B1", "key-b1"));
         transition(id, "RESERVED", 200);

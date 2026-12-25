@@ -6,8 +6,8 @@ Nothing here costs money; do not add a card or upgrade any plan.
 
 ## 1. CI workflow (one-time, browser)
 
-`.github/workflows/ci.yml` is committed in the repo tree. If it is missing on
-GitHub (the Muse GitHub App cannot push workflow files), add it once via
+`.github/workflows/ci.yml` exists in the local build tree but is NOT on
+GitHub yet (the Muse GitHub App cannot push workflow files). Add it once via
 GitHub web UI: repo → **Actions** tab → **New workflow** → **set up a
 workflow yourself** → paste the file contents → commit. After that, every
 push to `main` runs backend tests + frontend syntax check.
