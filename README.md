@@ -158,7 +158,12 @@ Frontend → Cloudflare Pages (static, no build step) — **live** at
 https://resilient-order-fulfillment.pages.dev and auto-deploys on push to
 `main`. Backend → Render free tier + free Postgres via `render.yaml`
 (not verified live yet). Exact steps and free-tier caveats:
-[docs/DEPLOY.md](docs/DEPLOY.md).
+[docs/DEPLOY.md](docs/DEPLOY.md). Full CI/CD + Docker + Kubernetes
+step-by-step guide (local Docker, kind/minikube, Cloudflare/Render,
+rollback, verify checklist):
+[docs/DEPLOYMENT-CI-CD-DOCKER-K8S.md](docs/DEPLOYMENT-CI-CD-DOCKER-K8S.md)
+— manifests in `k8s/`, local stack in `docker-compose.yml`, ready-to-paste
+CI workflow in `docs/github-actions-ci.yml`.
 
 ## Boundaries (honest)
 

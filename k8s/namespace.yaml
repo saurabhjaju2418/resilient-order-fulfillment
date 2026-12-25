@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: resilient-order-fulfillment
+  labels:
+    app.kubernetes.io/name: resilient-order-fulfillment
+    app.kubernetes.io/part-of: jazz-portfolio
