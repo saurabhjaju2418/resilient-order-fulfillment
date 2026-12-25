@@ -14,7 +14,7 @@ const I18N = {
   en: {
     title: "Resilient Order Fulfillment", subtitle: "An order is never lost and never duplicated.",
     language: "Language", theme: "Theme", themeGlass: "Glass", themeDark: "Dark",
-    themeSystem: "System", themeDay: "Day", role: "Role", operator: "Operator",
+    themeSystem: "System", themeDay: "Day", gem: "Gem", gemDefault: "Default", role: "Role", operator: "Operator",
     viewer: "Viewer (read-only)", createOrder: "Create order",
     createHint: "Every create carries an Idempotency-Key. Sending the same request again returns the same order — never a duplicate.",
     externalRef: "Order reference", customerRef: "Customer reference", sku: "SKU",
@@ -67,7 +67,7 @@ const I18N = {
   hi: {
     title: "Resilient Order Fulfillment", subtitle: "Order kabhi khoya nahi, kabhi duplicate nahi.",
     language: "भाषा", theme: "थीम", themeGlass: "ग्लास", themeDark: "डार्क",
-    themeSystem: "सिस्टम", themeDay: "दिन", role: "भूमिका", operator: "ऑपरेटर",
+    themeSystem: "सिस्टम", themeDay: "दिन", gem: "रत्न", gemDefault: "डिफ़ॉल्ट", role: "भूमिका", operator: "ऑपरेटर",
     viewer: "दर्शक (केवल देखें)", createOrder: "Order बनाएँ",
     createHint: "हर create के साथ Idempotency-Key जाता है। वही request दोबारा भेजने पर वही order मिलता है — duplicate कभी नहीं।",
     externalRef: "Order reference", customerRef: "Customer reference", sku: "SKU",
@@ -120,7 +120,7 @@ const I18N = {
   ar: {
     title: "تنفيذ الطلبات المرن", subtitle: "الطلب لا يضيع أبدًا ولا يتكرر أبدًا.",
     language: "اللغة", theme: "المظهر", themeGlass: "زجاجي", themeDark: "داكن",
-    themeSystem: "النظام", themeDay: "نهاري", role: "الدور", operator: "مشغّل",
+    themeSystem: "النظام", themeDay: "نهاري", gem: "الجوهرة", gemDefault: "الافتراضي", role: "الدور", operator: "مشغّل",
     viewer: "مشاهد (للقراءة فقط)", createOrder: "إنشاء طلب",
     createHint: "كل إنشاء يحمل مفتاح عدم تكرار. إرسال الطلب نفسه مرة أخرى يعيد الطلب الأصلي — دون تكرار أبدًا.",
     externalRef: "مرجع الطلب", customerRef: "مرجع العميل", sku: "رمز المنتج",
@@ -173,7 +173,7 @@ const I18N = {
   es: {
     title: "Resilient Order Fulfillment", subtitle: "Un pedido nunca se pierde y nunca se duplica.",
     language: "Idioma", theme: "Tema", themeGlass: "Cristal", themeDark: "Oscuro",
-    themeSystem: "Sistema", themeDay: "Día", role: "Rol", operator: "Operador",
+    themeSystem: "Sistema", themeDay: "Día", gem: "Gema", gemDefault: "Predeterminado", role: "Rol", operator: "Operador",
     viewer: "Espectador (solo lectura)", createOrder: "Crear pedido",
     createHint: "Cada creación lleva una Idempotency-Key. Enviar la misma solicitud otra vez devuelve el mismo pedido, nunca un duplicado.",
     externalRef: "Referencia del pedido", customerRef: "Referencia del cliente", sku: "SKU",
@@ -229,6 +229,9 @@ const $ = (id) => document.getElementById(id);
 const state = {
   lang: localStorage.getItem("rof-lang") || "en",       // English default, never auto-switch
   theme: localStorage.getItem("rof-theme") || "glass",
+  gem: ["default","sapphire","emerald","rubellite","topaz","amethyst","aquamarine",
+        "peridot","tourmaline","onyx","diamond"].includes(localStorage.getItem("rof-gem"))
+       ? localStorage.getItem("rof-gem") : "default",
   role: localStorage.getItem("rof-role") || "operator",
   apiBase: localStorage.getItem("rof-api") || "",
   live: false, orders: [], selectedId: null, events: [],
@@ -372,8 +375,9 @@ function render() {
     ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "day")
     : state.theme;
   document.documentElement.dataset.theme = theme;
+  document.documentElement.dataset.gem = state.gem;
   document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
-  $("lang").value = state.lang; $("theme").value = state.theme; $("role").value = state.role;
+  $("lang").value = state.lang; $("theme").value = state.theme; $("gem").value = state.gem; $("role").value = state.role;
   $("modeBanner").textContent = state.live ? t("liveMode") + state.apiBase : t("sampleMode");
 
   const viewer = state.role !== "operator";
@@ -538,6 +542,9 @@ $("lang").addEventListener("change", (e) => {
 });
 $("theme").addEventListener("change", (e) => {
   state.theme = e.target.value; localStorage.setItem("rof-theme", state.theme); render();
+});
+$("gem").addEventListener("change", (e) => {
+  state.gem = e.target.value; localStorage.setItem("rof-gem", state.gem); render();
 });
 $("role").addEventListener("change", (e) => {
   state.role = e.target.value; localStorage.setItem("rof-role", state.role); render();

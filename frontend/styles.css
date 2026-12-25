@@ -123,6 +123,31 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .help-steps { margin: 0 0 16px; padding-inline-start: 22px; display: grid; gap: 6px; max-width: 68ch; }
 .api-list { margin: 16px 0 0; padding-inline-start: 20px; display: grid; gap: 6px; }
 .foot p { margin: 0; color: var(--muted); }
+/* Gem themes (same 10-gem pack as VaultFind): Default leaves the original
+   glass look untouched; a gem re-tints accent, backdrop glow and glass edge
+   in every theme (Glass/Dark/System/Day) without changing layout or text. */
+html[data-gem="sapphire"]{--gem:#2563eb;--gem2:#38bdf8;--gem-glow:rgba(56,189,248,.45)}
+html[data-gem="emerald"]{--gem:#059669;--gem2:#34d399;--gem-glow:rgba(52,211,153,.45)}
+html[data-gem="rubellite"]{--gem:#db2777;--gem2:#f472b6;--gem-glow:rgba(244,114,182,.45)}
+html[data-gem="topaz"]{--gem:#d97706;--gem2:#fbbf24;--gem-glow:rgba(251,191,36,.45)}
+html[data-gem="amethyst"]{--gem:#7c3aed;--gem2:#a78bfa;--gem-glow:rgba(167,139,250,.45)}
+html[data-gem="aquamarine"]{--gem:#0891b2;--gem2:#22d3ee;--gem-glow:rgba(34,211,238,.45)}
+html[data-gem="peridot"]{--gem:#65a30d;--gem2:#a3e635;--gem-glow:rgba(163,230,53,.45)}
+html[data-gem="tourmaline"]{--gem:#0d9488;--gem2:#f472b6;--gem-glow:rgba(45,212,191,.45)}
+html[data-gem="onyx"]{--gem:#334155;--gem2:#94a3b8;--gem-glow:rgba(148,163,184,.4)}
+html[data-gem="diamond"]{--gem:#64748b;--gem2:#e2e8f0;--gem-glow:rgba(226,232,240,.55)}
+html[data-gem]:not([data-gem="default"]){--accent:var(--gem);--on-accent:#fff}
+html[data-theme="dark"][data-gem]:not([data-gem="default"]){--accent:var(--gem2);--on-accent:#101828}
+html[data-gem]:not([data-gem="default"]) .bg::after{content:"";position:absolute;inset:0;
+  background:radial-gradient(55rem 38rem at 85% 10%,var(--gem-glow) 0%,transparent 55%),
+             radial-gradient(50rem 36rem at 10% 95%,var(--gem-glow) 0%,transparent 55%)}
+html[data-gem]:not([data-gem="default"]) .glass{border-color:var(--gem2);
+  box-shadow:0 12px 32px var(--gem-glow)}
+html[data-gem]:not([data-gem="default"]) .brand .icon{color:var(--gem)}
+html[data-theme="dark"][data-gem]:not([data-gem="default"]) .brand .icon{color:var(--gem2)}
+.gem-dot{display:inline-block;width:12px;height:12px;border-radius:3px;margin-inline-end:6px;
+  vertical-align:-1px;transform:rotate(45deg);background:#98a2b3;border:1px solid rgba(16,24,40,.25)}
+html[data-gem]:not([data-gem="default"]) .gem-dot{background:linear-gradient(135deg,var(--gem2),var(--gem))}
 @media (max-width: 480px) {
   .topbar { margin: 10px; } main { padding: 0 10px 24px; }
   .controls, .field.inline { width: 100%; }

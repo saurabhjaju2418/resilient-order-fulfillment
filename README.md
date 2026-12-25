@@ -60,7 +60,9 @@ safe: sample data runs only in your browser and touches no real shop.
    why in plain words.
 5. To cancel, use the separate **Cancel** area (two taps) — only before
    shipping. Language (English default / हिन्दी / العربية RTL / Español),
-   theme (Glass / Dark / System / Day) and role are at the top.
+   theme (Glass / Dark / System / Day), gem accent (Default + Sapphire, Emerald,
+   Rubellite, Topaz, Amethyst, Aquamarine, Peridot, Tourmaline, Onyx, Diamond —
+   the same gem pack as VaultFind) and role are at the top.
 
 ### Example scenario
 
@@ -100,7 +102,8 @@ failure drills (duplicate request, illegal jump, stale update).
 - **Live mode:** paste the backend URL and it talks to the real API.
 - **Languages:** English (default), हिन्दी, العربية (RTL), Español —
   mother-tongue picker, never auto-switched from device locale.
-- **Themes:** Glass / Dark / System / Day. **Roles:** Operator vs
+- **Themes:** Glass / Dark / System / Day, plus an optional gem accent
+  (Default unchanged, or one of 10 gems) saved on the device. **Roles:** Operator vs
   Viewer (read-only, disabled buttons explain why).
 
 ## API v1
