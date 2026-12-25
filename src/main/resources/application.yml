@@ -1,0 +1,28 @@
+spring:
+  application:
+    name: fulfillment-api
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/fulfillment}
+    username: ${DATABASE_USER:fulfillment}
+    password: ${DATABASE_PASSWORD:fulfillment}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+app:
+  cors-allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:*,https://*.pages.dev}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: never
+server:
+  port: ${PORT:8080}
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html

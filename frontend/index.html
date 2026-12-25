@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="glass" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resilient Order Fulfillment — Glass Console</title>
+<meta name="description" content="Idempotent orders, guarded lifecycle transitions and a transactional outbox — explained in plain English.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="bg" aria-hidden="true"></div>
+<header class="glass topbar">
+  <div class="brand">
+    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+    <div>
+      <h1 data-i18n="title">Resilient Order Fulfillment</h1>
+      <p data-i18n="subtitle">An order is never lost and never duplicated.</p>
+    </div>
+  </div>
+  <div class="controls">
+    <div class="field inline">
+      <label for="lang" data-i18n="language">Language</label>
+      <select id="lang">
+        <option value="en">English</option>
+        <option value="hi">हिन्दी</option>
+        <option value="ar">العربية</option>
+        <option value="es">Español</option>
+      </select>
+    </div>
+    <div class="field inline">
+      <label for="theme" data-i18n="theme">Theme</label>
+      <select id="theme">
+        <option value="glass" data-i18n="themeGlass">Glass</option>
+        <option value="dark" data-i18n="themeDark">Dark</option>
+        <option value="system" data-i18n="themeSystem">System</option>
+        <option value="day" data-i18n="themeDay">Day</option>
+      </select>
+    </div>
+    <div class="field inline">
+      <label for="role" data-i18n="role">Role</label>
+      <select id="role">
+        <option value="operator" data-i18n="operator">Operator</option>
+        <option value="viewer" data-i18n="viewer">Viewer (read-only)</option>
+      </select>
+    </div>
+  </div>
+</header>
+
+<main>
+  <p id="modeBanner" class="glass banner" role="status"></p>
+  <p id="toast" class="glass toast" role="alert" hidden></p>
+
+  <section class="glass panel" aria-labelledby="createHeading">
+    <h2 id="createHeading" data-i18n="createOrder">Create order</h2>
+    <p class="hint" data-i18n="createHint">Every create carries an Idempotency-Key. Sending the same request again returns the same order — never a duplicate.</p>
+    <div class="grid">
+      <div class="field">
+        <label for="externalRef" data-i18n="externalRef">Order reference</label>
+        <input id="externalRef" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="customerRef" data-i18n="customerRef">Customer reference</label>
+        <input id="customerRef" value="customer-demo" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="sku" data-i18n="sku">SKU</label>
+        <input id="sku" value="SKU-RED-01" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="quantity" data-i18n="quantity">Quantity</label>
+        <input id="quantity" type="number" min="1" max="10000" value="2">
+      </div>
+      <div class="field wide">
+        <label for="idemKey" data-i18n="idemKey">Idempotency-Key (auto-generated)</label>
+        <input id="idemKey" autocomplete="off">
+      </div>
+    </div>
+    <div class="actions">
+      <button id="createBtn" class="primary" type="button" data-i18n="create">Create order</button>
+      <button id="replayBtn" type="button" data-i18n="replay">Replay same request</button>
+      <button id="newKeyBtn" type="button" data-i18n="newKey">New key + reference</button>
+    </div>
+    <p id="createReason" class="reason"></p>
+  </section>
+
+  <section class="glass panel" aria-labelledby="ordersHeading">
+    <div class="row between">
+      <h2 id="ordersHeading" data-i18n="orders">Orders</h2>
+      <button id="refreshBtn" type="button" data-i18n="refresh">Refresh</button>
+    </div>
+    <div id="orderList" class="order-list"></div>
+    <p id="emptyState" class="empty" hidden></p>
+  </section>
+
+  <section class="glass panel" id="detailPanel" aria-labelledby="detailHeading" hidden>
+    <h2 id="detailHeading" data-i18n="orderDetail">Order detail</h2>
+    <div id="detailBody"></div>
+    <h3 data-i18n="moveTo">Move order to</h3>
+    <div id="transitionBtns" class="actions"></div>
+    <p id="transitionReason" class="reason"></p>
+    <div class="danger-zone">
+      <h3 data-i18n="dangerZone">Cancel order</h3>
+      <p class="hint" data-i18n="cancelHint">Cancelling releases any reserved stock. It is kept separate from normal steps and needs two taps.</p>
+      <button id="cancelBtn" class="danger" type="button"></button>
+      <p id="cancelReason" class="reason"></p>
+    </div>
+    <h3 data-i18n="outbox">Outbox events (proof of every step)</h3>
+    <ul id="eventList" class="events"></ul>
+  </section>
+
+  <section class="glass panel" aria-labelledby="drillHeading">
+    <h2 id="drillHeading" data-i18n="drills">Failure drills</h2>
+    <p class="hint" data-i18n="drillsHint">Try to break it. The system answers in plain English and nothing is lost or duplicated.</p>
+    <div class="actions">
+      <button id="drillDuplicate" type="button" data-i18n="drillDuplicate">1. Send duplicate request</button>
+      <button id="drillIllegal" type="button" data-i18n="drillIllegal">2. Try an illegal jump</button>
+      <button id="drillStale" type="button" data-i18n="drillStale">3. Try a stale update</button>
+    </div>
+    <p id="drillResult" class="drill-result" role="status"></p>
+  </section>
+
+  <section class="glass panel" aria-labelledby="apiHeading">
+    <h2 id="apiHeading" data-i18n="api">API</h2>
+    <div class="field">
+      <label for="apiBase" data-i18n="apiBase">Backend base URL (empty = sample mode)</label>
+      <input id="apiBase" placeholder="https://your-service.onrender.com" autocomplete="off">
+    </div>
+    <div class="actions">
+      <button id="saveApiBtn" type="button" data-i18n="connect">Connect</button>
+      <button id="sampleBtn" type="button" data-i18n="useSample">Use sample data</button>
+    </div>
+    <ul class="api-list">
+      <li><code>POST /api/v1/orders</code> — <span data-i18n="apiCreate">create (Idempotency-Key required)</span></li>
+      <li><code>GET /api/v1/orders</code> · <code>GET /api/v1/orders/{id}</code></li>
+      <li><code>POST /api/v1/orders/{id}/transitions</code></li>
+      <li><code>GET /api/v1/orders/{id}/events</code> — <span data-i18n="apiEvents">outbox events</span></li>
+      <li><code>/swagger-ui.html</code> — <span data-i18n="apiDocs">OpenAPI docs on the backend</span></li>
+    </ul>
+  </section>
+
+  <footer class="glass panel foot">
+    <p data-i18n="footer">Building phase: Phase A+B. Sample mode runs fully in your browser; connect the Render backend for live data. MIT licence.</p>
+  </footer>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
