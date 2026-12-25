@@ -50,6 +50,26 @@
   <p id="modeBanner" class="glass banner" role="status"></p>
   <p id="toast" class="glass toast" role="alert" hidden></p>
 
+  <section class="glass panel" aria-labelledby="helpHeading">
+    <h2 id="helpHeading" data-i18n="helpTitle">Help — how it works (plain English)</h2>
+    <h3 data-i18n="helpWhatH">What is this for?</h3>
+    <p class="hint" data-i18n="helpWhat"></p>
+    <h3 data-i18n="helpWhoH">Who uses it?</h3>
+    <p class="hint" data-i18n="helpWho"></p>
+    <h3 data-i18n="helpStepsH">Use it step by step</h3>
+    <ol class="help-steps">
+      <li data-i18n="helpStep1"></li>
+      <li data-i18n="helpStep2"></li>
+      <li data-i18n="helpStep3"></li>
+      <li data-i18n="helpStep4"></li>
+      <li data-i18n="helpStep5"></li>
+    </ol>
+    <h3 data-i18n="helpExampleH">Example</h3>
+    <p class="hint" data-i18n="helpExample"></p>
+    <h3 data-i18n="helpBgH">What happens in the background (simple words)</h3>
+    <p class="hint" data-i18n="helpBg"></p>
+  </section>
+
   <section class="glass panel" aria-labelledby="createHeading">
     <h2 id="createHeading" data-i18n="createOrder">Create order</h2>
     <p class="hint" data-i18n="createHint">Every create carries an Idempotency-Key. Sending the same request again returns the same order — never a duplicate.</p>
@@ -121,6 +141,7 @@
 
   <section class="glass panel" aria-labelledby="apiHeading">
     <h2 id="apiHeading" data-i18n="api">API</h2>
+    <p class="hint" data-i18n="apiNote"></p>
     <div class="field">
       <label for="apiBase" data-i18n="apiBase">Backend base URL (empty = sample mode)</label>
       <input id="apiBase" placeholder="https://your-service.onrender.com" autocomplete="off">

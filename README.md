@@ -8,8 +8,11 @@
 
 Java 21 · Spring Boot 3.4.2 · PostgreSQL · Flyway · Docker · Liquid-glass console
 
-**Status: Building — Phase A+B** (foundation + glass console). Not v1.0 yet;
-see [ROADMAP.md](ROADMAP.md) for honest phase status.
+**Status: Building — Phase A+B** (foundation + glass console). **Live demo
+console:** https://resilient-order-fulfillment.pages.dev (Cloudflare Pages,
+verified 2026-12-25; sample mode by default — data runs in your browser).
+The backend API is **not verified live** yet and this is not v1.0; see
+[ROADMAP.md](ROADMAP.md) for honest phase status.
 
 </div>
 
@@ -29,6 +32,60 @@ Delivered** (or Cancelled before shipping). Three promises make it resilient:
    same database transaction as the order change itself — so the record of
    "what happened" can never drift from the order's actual state. A future
    relay (Phase C) will publish these events at least once.
+
+## Help — how it works (plain English, no tech background needed)
+
+### What is this for?
+
+Online shops sometimes create the same order twice — a double tap, a slow
+network, an automatic retry. This app shows how to stop that: one order stays
+one order, it moves step by step to delivery, and every step leaves proof.
+
+### Who uses it?
+
+A shop or warehouse **operator** moves orders forward. A **viewer** can only
+watch (buttons are disabled, with the reason shown). Customers never touch
+this screen — it is the back-office control panel. Trying the live demo is
+safe: sample data runs only in your browser and touches no real shop.
+
+### Use it step by step
+
+1. Open the [live demo](https://resilient-order-fulfillment.pages.dev) and tap
+   **Create order**. A new order appears as `RECEIVED`.
+2. Tap **Replay same request**. The same order comes back — no duplicate is
+   created. That is the main trick.
+3. Open the order and tap the next-step button: `RESERVED`, then `PICKING`,
+   `SHIPPED`, `DELIVERED`. Only allowed steps are shown.
+4. Try the three **Failure drills**. The app refuses bad moves and explains
+   why in plain words.
+5. To cancel, use the separate **Cancel** area (two taps) — only before
+   shipping. Language (English default / हिन्दी / العربية RTL / Español),
+   theme (Glass / Dark / System / Day) and role are at the top.
+
+### Example scenario
+
+Asha orders 2 red items. Her phone retries and sends the order twice, but
+only one order exists. The warehouse reserves stock, picks, ships and
+delivers. If someone tries to jump straight from `RECEIVED` to `SHIPPED`,
+the app says no and lists the allowed next step. If two people update the
+same order at once, the stale update is refused with a "reload and retry"
+fix instead of silently overwriting.
+
+### What happens in the background (simple words)
+
+Each create carries a unique key (`Idempotency-Key`), like a ticket number.
+The system remembers the key, so a repeat returns the first order instead of
+making a second one; the same key with a *different* order is refused. A
+fixed step map blocks illegal jumps. Every change also writes a proof note
+(an **outbox event**) in the same database save as the order change, so the
+history can never disagree with the order's actual state.
+
+### `/api/v1` in simple words
+
+`/api/v1` is the address developers use to talk to the backend; **v1 means
+version 1**, so future changes will not break older apps that use it. If you
+are not a developer, ignore it — the demo's sample mode needs no backend.
+The full developer contract is under [API v1](#api-v1) below.
 
 ## Glass console
 
@@ -89,17 +146,19 @@ mvn test
 ```
 
 Tests run on H2 in PostgreSQL mode so they need no Docker; Flyway +
-PostgreSQL are exercised by `docker compose`. The CI workflow file is
-prepared locally (`.github/workflows/ci.yml`); once it is pasted into
-GitHub (see docs/DEPLOY.md — the GitHub App cannot push workflow files),
-it runs build + tests + a frontend syntax check on every push. Until
-then there is no CI badge and no live deployment.
+PostgreSQL are exercised by `docker compose`. The CI workflow
+(`.github/workflows/ci.yml`) is on GitHub and runs build + tests + a
+frontend syntax check on every push; there is no CI badge claim here.
+The glass console is live on Cloudflare Pages (sample mode by default);
+the Render backend is not verified live yet — see docs/DEPLOY.md.
 
 ## Deploy (zero spend)
 
-Frontend → Cloudflare Pages (static, no build step). Backend → Render free
-tier + free Postgres via `render.yaml`. Exact browser steps, including the
-free-tier cold-start and database-expiry caveats: [docs/DEPLOY.md](docs/DEPLOY.md).
+Frontend → Cloudflare Pages (static, no build step) — **live** at
+https://resilient-order-fulfillment.pages.dev and auto-deploys on push to
+`main`. Backend → Render free tier + free Postgres via `render.yaml`
+(not verified live yet). Exact steps and free-tier caveats:
+[docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Boundaries (honest)
 

@@ -1,16 +1,16 @@
 # Deploy — exact steps (zero spend)
 
-Status: **not live yet.** Configs in this repo are ready; the steps below
-need a browser (Cloudflare + Render dashboards) and the repo owner's login.
-Nothing here costs money; do not add a card or upgrade any plan.
+Status (2026-12-25): **glass console live** at
+https://resilient-order-fulfillment.pages.dev (Cloudflare Pages, sample mode
+by default, auto-deploys on push to `main`); CI workflow is on GitHub.
+**Backend not verified live** — the Render steps below remain. Nothing here
+costs money; do not add a card or upgrade any plan.
 
 ## 1. CI workflow (one-time, browser)
 
-`.github/workflows/ci.yml` exists in the local build tree but is NOT on
-GitHub yet (the Muse GitHub App cannot push workflow files). Add it once via
-GitHub web UI: repo → **Actions** tab → **New workflow** → **set up a
-workflow yourself** → paste the file contents → commit. After that, every
-push to `main` runs backend tests + frontend syntax check.
+Done: `.github/workflows/ci.yml` is on GitHub (added via the web UI, since
+the Muse GitHub App cannot push workflow files). Every push to `main` runs
+backend tests + frontend syntax check.
 
 ## 2. Backend on Render (free)
 
@@ -28,7 +28,7 @@ Free-tier truth: the service sleeps when idle (first request can take
 and free Postgres expires/suspends per Render's current policy. Export data
 before expiry if it ever holds anything real; demo data is disposable.
 
-## 3. Frontend on Cloudflare Pages (free)
+## 3. Frontend on Cloudflare Pages (free) — done, live
 
 1. Cloudflare dashboard → **Workers & Pages → Create → Pages → Connect to Git**.
 2. If the repo is not listed, open **GitHub App settings** for Cloudflare and
@@ -51,4 +51,6 @@ before expiry if it ever holds anything real; demo data is disposable.
   buttons are disabled with reasons.
 - Confirm the live bundle is the new one (hard-refresh; check the
   "Phase A+B" footer text).
-- Only then update README/ROADMAP status from Building to Live for Phase B.
+- Only then update README/ROADMAP from Building (live demo, sample mode) to
+  fully Live for Phase B. Until the backend + phone test pass, the honest
+  label stays Building with a live sample-mode demo.
