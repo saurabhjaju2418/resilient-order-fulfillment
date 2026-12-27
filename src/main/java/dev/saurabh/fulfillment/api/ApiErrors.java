@@ -8,6 +8,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -39,6 +40,16 @@ public class ApiErrors {
                 "code", "BAD_REQUEST_BODY",
                 "message", "Request body or id could not be read.",
                 "fix", "Send valid JSON. For transitions use a known status: RECEIVED, RESERVED, PICKING, SHIPPED, DELIVERED, CANCELLED."));
+    }
+
+    /** Unknown paths (e.g. legacy /api/orders) are 404, not 500: the
+     *  catch-all below must not swallow Spring's no-resource signal. */
+    @ExceptionHandler(NoResourceFoundException.class)
+    ResponseEntity<Map<String, String>> notFound(NoResourceFoundException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of(
+                "code", "NOT_FOUND",
+                "message", "No such endpoint: /" + e.getResourcePath(),
+                "fix", "Use the versioned API, e.g. GET /api/v1/orders."));
     }
 
     @ExceptionHandler(Exception.class)

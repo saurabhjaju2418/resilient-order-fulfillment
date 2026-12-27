@@ -48,10 +48,12 @@ const I18N = {
     apiNote: "/api/v1 in simple words: this is the address developers use to talk to the backend. v1 means version 1, so future changes will not break older apps. Not a developer? Ignore it — sample mode needs no backend.",
     footer: "Building (Phase A+B) — live demo console, sample mode by default. Sample mode runs fully in your browser; connect a backend for live data. MIT licence.",
     sampleMode: "Sample data — backend not connected. Everything still works in your browser.",
-    liveMode: "Live backend connected: ", waking: "Backend is waking up (free tier can take a minute) — showing sample data meanwhile.",
+    liveMode: "Live backend connected: ", waking: "Backend is waking up (free tier can take 1–2 minutes) — sample data below works now and live data will replace it automatically. Sample changes will not carry over.",
     empty: "No orders yet. Create your first order above — it takes one tap.",
     loadingOrders: "Loading orders… the free backend can take up to a minute to wake up. Please wait — this screen is not stuck.",
-    timeoutMsg: "The backend did not answer in 90 seconds.",
+    timeoutMsg: "The backend did not answer in 150 seconds.",
+    wakeWaited: " Waited ", wakeSeconds: "s so far (trying again automatically).",
+    wakeFailed: "Backend is still not reachable after 150 seconds — you are in sample mode and everything below still works. Tap Refresh to try waking it again.",
     timeoutFix: "It may still be waking up. Tap Refresh to try again, or use sample data meanwhile.",
     helpSafetyH: "Safety, in simple words",
     helpSafety: "This public demo needs no password, so anyone can try it — that is on purpose, and the data is only practice data. For real use, the owner can set a secret API key on the server (API_KEY); after that, only requests carrying that key can change anything, while viewing stays open. The server also refuses more than 120 requests a minute from one address, so nobody can flood it. Lists return at most 100 orders at a time, so the page stays fast even with lots of data.",
@@ -231,6 +233,17 @@ const I18N = {
 };
 
 const $ = (id) => document.getElementById(id);
+/* Cold-start mitigation (zero spend): the free Render backend sleeps after
+   inactivity and can take 1-2 minutes to wake; that cannot be removed on the
+   free tier. So: ping it the moment the page opens (before the user taps
+   anything), show working sample data immediately, retry with backoff for up
+   to 150s, then swap to live data automatically. Default = the public demo
+   backend; only an explicit "Use sample data" choice (stored as "sample")
+   turns the wake-up ping off. */
+const DEFAULT_API = "https://resilient-order-fulfillment-api.onrender.com";
+const storedApi = localStorage.getItem("rof-api");
+const initialApi = storedApi === null ? DEFAULT_API
+  : storedApi === "sample" ? "" : storedApi;
 const state = {
   lang: localStorage.getItem("rof-lang") || "en",       // English default, never auto-switch
   theme: localStorage.getItem("rof-theme") || "glass",
@@ -238,8 +251,9 @@ const state = {
         "peridot","tourmaline","onyx","diamond"].includes(localStorage.getItem("rof-gem"))
        ? localStorage.getItem("rof-gem") : "default",
   role: localStorage.getItem("rof-role") || "operator",
-  apiBase: localStorage.getItem("rof-api") || "",
-  live: false, orders: [], selectedId: null, events: [],
+  apiBase: initialApi,
+  live: false, waking: false, wakeElapsed: 0, wakeGen: 0, wakeFailed: false,
+  orders: [], selectedId: null, events: [],
   lastCreate: null, cancelArmed: false
 };
 const t = (k) => (I18N[state.lang] && I18N[state.lang][k]) || I18N.en[k] || k;
@@ -305,10 +319,10 @@ function sampleTransition(id, next, expectedVersion) {
 
 /* ---------- data layer ---------- */
 async function api(path, options = {}) {
-  // 90s timeout: long enough for the free backend to wake (~1 minute),
-  // short enough that the screen never hangs forever.
+  // 150s timeout: cold starts have been measured over 120s on the free tier,
+  // so 90s gave up too early; still bounded so the screen never hangs forever.
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 90000);
+  const timer = setTimeout(() => controller.abort(), 150000);
   let res;
   try {
     res = await fetch(state.apiBase.replace(/\/$/, "") + path, {
@@ -337,6 +351,73 @@ function showSkeleton(show) {
   const label = $("skeletonLabel");
   if (label) label.textContent = t("loadingOrders");
 }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/* One wake probe: short per-attempt timeout so a hung socket retries instead
+   of eating the whole budget. Probing the orders list (not just health) also
+   warms the database connection, so the first real screen is fast. */
+async function probeOnce(base, timeoutMs) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(base.replace(/\/$/, "") + "/api/v1/orders",
+      { signal: controller.signal, headers: { "X-Role": state.role } });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    return await res.json();
+  } finally { clearTimeout(timer); }
+}
+function wakeBannerText() {
+  return t("waking") + t("wakeWaited") + state.wakeElapsed + t("wakeSeconds");
+}
+/* Wake in the background; never blocks the sample UI. Generation counter
+   cancels a stale loop when the user picks sample mode or another backend. */
+async function wakeBackend() {
+  if (!state.apiBase || state.live) return;
+  const gen = ++state.wakeGen, base = state.apiBase, started = Date.now();
+  state.waking = true; state.wakeFailed = false; state.wakeElapsed = 0;
+  showSkeleton(true); render();
+  const tick = setInterval(() => {
+    if (gen !== state.wakeGen) { clearInterval(tick); return; }
+    state.wakeElapsed = Math.round((Date.now() - started) / 1000);
+    const banner = $("modeBanner");
+    if (banner && state.waking) banner.textContent = wakeBannerText();
+  }, 1000);
+  const delays = [2000, 4000, 8000, 15000, 15000, 15000, 15000, 15000];
+  try {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const orders = await probeOnce(base, 30000);
+        if (gen !== state.wakeGen) return;
+        state.live = true; state.waking = false;
+        state.orders = Array.isArray(orders) ? orders : [];
+        if (!state.orders.some((o) => o.id === state.selectedId))
+          state.selectedId = state.orders.length ? state.orders[0].id : null;
+        await loadEvents().catch(() => { state.events = []; });
+        toastOk(t("connected"));
+        render();
+        return;
+      } catch (e) {
+        if (gen !== state.wakeGen) return;
+        if (Date.now() - started > 150000) throw e;
+        await sleep(delays[Math.min(attempt, delays.length - 1)]);
+        if (gen !== state.wakeGen) return;
+      }
+    }
+  } catch (e) {
+    if (gen !== state.wakeGen) return;
+    state.waking = false; state.wakeFailed = true; state.live = false;
+    render();
+  } finally {
+    clearInterval(tick);
+    if (gen === state.wakeGen) showSkeleton(false);
+  }
+}
+/* While this tab stays open and live, a light ping every 10 minutes stops
+   the free backend sleeping mid-session. It does nothing once the tab is
+   closed - the backend will sleep again, which is expected on free tier. */
+setInterval(() => {
+  if (state.live && state.apiBase && !document.hidden)
+    probeOnce(state.apiBase, 20000).catch(() => {});
+}, 600000);
 async function loadOrders() {
   if (state.live) {
     showSkeleton(true);
@@ -405,7 +486,9 @@ function render() {
   document.documentElement.dataset.gem = state.gem;
   document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
   $("lang").value = state.lang; $("theme").value = state.theme; $("gem").value = state.gem; $("role").value = state.role;
-  $("modeBanner").textContent = state.live ? t("liveMode") + state.apiBase : t("sampleMode");
+  $("modeBanner").textContent = state.live ? t("liveMode") + state.apiBase
+    : state.waking ? wakeBannerText()
+    : state.wakeFailed ? t("wakeFailed") : t("sampleMode");
 
   const viewer = state.role !== "operator";
   ["createBtn", "replayBtn", "drillDuplicate", "drillIllegal", "drillStale"].forEach((id) => { $(id).disabled = viewer; });
@@ -519,7 +602,10 @@ $("replayBtn").addEventListener("click", () => act(async () => {
   toastOk(t("replayed") + order.externalRef);
 }));
 $("newKeyBtn").addEventListener("click", () => { freshKeyAndRef(); clearError(); });
-$("refreshBtn").addEventListener("click", () => act(async () => {}));
+$("refreshBtn").addEventListener("click", () => {
+  if (!state.live && state.apiBase && !state.waking) { wakeBackend(); return; }
+  act(async () => {});
+});
 $("cancelBtn").addEventListener("click", () => {
   const order = selected(); if (!order) return;
   if (!state.cancelArmed) { state.cancelArmed = true; render(); return; }
@@ -577,33 +663,22 @@ $("role").addEventListener("change", (e) => {
   state.role = e.target.value; localStorage.setItem("rof-role", state.role); render();
 });
 $("saveApiBtn").addEventListener("click", async () => {
+  state.wakeGen++; state.waking = false; state.live = false; state.wakeFailed = false;
   state.apiBase = $("apiBase").value.trim();
-  localStorage.setItem("rof-api", state.apiBase);
-  if (!state.apiBase) { state.live = false; await loadOrders(); return; }
-  $("modeBanner").textContent = t("waking");
-  try {
-    state.live = true;
-    await loadOrders();
-    toastOk(t("connected"));
-  } catch (e) {
-    state.live = false;
-    showError({ message: t("connectFail"), fix: "" });
-    await loadOrders();
-  }
+  localStorage.setItem("rof-api", state.apiBase || "sample");
+  await loadOrders();          // sample first, never a blocked screen
+  if (state.apiBase) wakeBackend();
 });
 $("sampleBtn").addEventListener("click", async () => {
+  state.wakeGen++; state.waking = false; state.wakeFailed = false;
   state.live = false; state.apiBase = ""; $("apiBase").value = "";
-  localStorage.setItem("rof-api", "");
+  localStorage.setItem("rof-api", "sample");
+  showSkeleton(false);
   await loadOrders();
 });
 
 /* ---------- boot ---------- */
 freshKeyAndRef();
 $("apiBase").value = state.apiBase;
-(async () => {
-  if (state.apiBase) {
-    try { state.live = true; await loadOrders(); return; }
-    catch (e) { state.live = false; }
-  }
-  await loadOrders();
-})();
+/* Sample renders instantly; the wake ping starts at page load in parallel. */
+(async () => { await loadOrders(); wakeBackend(); })();

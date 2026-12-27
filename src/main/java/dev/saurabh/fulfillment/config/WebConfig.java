@@ -27,6 +27,7 @@ public class WebConfig {
         config.setExposedHeaders(List.of("Idempotent-Replay", "X-Correlation-Id"));
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/**", config);
+        source.registerCorsConfiguration("/actuator/health", config);
         return new CorsFilter(source);
     }
 

@@ -121,9 +121,14 @@ without it get `401` with a plain-English fix hint. With `API_KEY` unset
 requests a minute per client address (`RATE_LIMIT_PER_MINUTE`, `0` disables);
 over that it answers `429` with `Retry-After`. Lists are capped:
 `GET /api/v1/orders` returns at most 100 orders (same JSON array as before);
-use `?page=0&size=20` to page through. While the free backend wakes up, the
-console shows a loading skeleton and gives up politely after 90 seconds
-instead of hanging.
+use `?page=0&size=20` to page through. Cold start (zero spend): the free
+backend sleeps and can take 1–2 minutes to wake — that cannot be removed on
+the free tier. The console pings it at page load, shows working labelled
+sample data immediately with a waking banner + elapsed timer and skeleton,
+retries with backoff for up to 150 seconds, then swaps to live data
+automatically; while the tab stays open it pings every 10 minutes so the
+backend does not sleep mid-session. Unknown/legacy paths (e.g. `/api/orders`)
+answer `404 NOT_FOUND` pointing at `/api/v1/orders`.
 
 | Method | Path | What it does |
 |---|---|---|

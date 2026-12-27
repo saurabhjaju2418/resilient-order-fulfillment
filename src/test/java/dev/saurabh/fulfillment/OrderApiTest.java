@@ -222,4 +222,11 @@ class OrderApiTest {
         // oversized size is clamped, not an error
         mvc.perform(get("/api/v1/orders?size=100000")).andExpect(status().isOk());
     }
+
+    @Test
+    void legacyPathIs404Not500() throws Exception {
+        mvc.perform(get("/api/orders"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+    }
 }
